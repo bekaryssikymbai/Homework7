@@ -7,8 +7,7 @@ import com.narxoz.rpg.strategy.Phase3Strategy;
 import com.narxoz.rpg.observer.GameEvent;
 import com.narxoz.rpg.observer.GameEventType;
 import com.narxoz.rpg.observer.GameObserver;
-import java.util.ArrayList;
-import java.util.List;
+import com.narxoz.rpg.observer.EventPublisher;
 
 public class DungeonBoss implements GameObserver {
     private String name;
@@ -18,9 +17,9 @@ public class DungeonBoss implements GameObserver {
     private int defense;
     private CombatStrategy strategy;
     private int currentPhase;
-    private List<GameObserver> observers;
+    private EventPublisher eventPublisher;
 
-    public DungeonBoss(String name, int hp, int attackPower, int defense) {
+    public DungeonBoss(String name, int hp, int attackPower, int defense, EventPublisher eventPublisher) {
         this.name = name;
         this.hp = hp;
         this.maxHp = hp;
@@ -28,76 +27,48 @@ public class DungeonBoss implements GameObserver {
         this.defense = defense;
         this.currentPhase = 1;
         this.strategy = new Phase1Strategy();
-        this.observers = new ArrayList<>();
+        this.eventPublisher = eventPublisher;
+        this.eventPublisher.register(this);
     }
 
     public String getName() { return name; }
     public int getHp() { return hp; }
     public int getMaxHp() { return maxHp; }
-    public int getAttackPower() { return attackPower; }
-    public int getDefense() { return defense; }
     public boolean isAlive() { return hp > 0; }
     public CombatStrategy getStrategy() { return strategy; }
     public int getCurrentPhase() { return currentPhase; }
-
-    public void registerObserver(GameObserver observer) {
-        observers.add(observer);
-    }
-
-    private void fireEvent(GameEventType type, String sourceName, int value) {
-        GameEvent event = new GameEvent(type, sourceName, value);
-        for (GameObserver observer : observers) {
-            observer.onEvent(event);
-        }
-    }
+    public int calculateDamage() { return strategy.calculateDamage(attackPower); }
+    public int calculateDefense() { return strategy.calculateDefense(defense); }
 
     public void takeDamage(int amount) {
         int oldHp = hp;
         hp = Math.max(0, hp - amount);
-        int damageDealt = oldHp - hp;
-
-        fireEvent(GameEventType.ATTACK_LANDED, name, damageDealt);
+        eventPublisher.fireEvent(GameEventType.ATTACK_LANDED, name, oldHp - hp);
         checkPhaseChange();
-
         if (hp <= 0) {
-            fireEvent(GameEventType.BOSS_DEFEATED, name, 0);
+            eventPublisher.fireEvent(GameEventType.BOSS_DEFEATED, name, 0);
         }
     }
 
     private void checkPhaseChange() {
         double percent = (double) hp / maxHp * 100;
         int newPhase = currentPhase;
-
-        if (percent <= 30 && currentPhase < 3) {
-            newPhase = 3;
-        } else if (percent <= 60 && currentPhase < 2) {
-            newPhase = 2;
-        }
+        if (percent <= 30 && currentPhase < 3) newPhase = 3;
+        else if (percent <= 60 && currentPhase < 2) newPhase = 2;
 
         if (newPhase != currentPhase) {
             currentPhase = newPhase;
-            fireEvent(GameEventType.BOSS_PHASE_CHANGED, name, currentPhase);
+            eventPublisher.fireEvent(GameEventType.BOSS_PHASE_CHANGED, name, currentPhase);
         }
     }
 
-    public int calculateDamage() {
-        return strategy.calculateDamage(attackPower);
-    }
-
-    public int calculateDefense() {
-        return strategy.calculateDefense(defense);
-    }
-
+    @Override
     public void onEvent(GameEvent event) {
-        if (event.getType() == GameEventType.BOSS_PHASE_CHANGED &&
-                event.getSourceName().equals(name)) {
-
-            int phase = event.getValue();
-            if (phase == 1) strategy = new Phase1Strategy();
-            if (phase == 2) strategy = new Phase2Strategy();
-            if (phase == 3) strategy = new Phase3Strategy();
-
-            System.out.println(name + " enters " + strategy.getName() + "!");
+        if (event.getType() == GameEventType.BOSS_PHASE_CHANGED && event.getSourceName().equals(name)) {
+            if (event.getValue() == 1) strategy = new Phase1Strategy();
+            if (event.getValue() == 2) strategy = new Phase2Strategy();
+            if (event.getValue() == 3) strategy = new Phase3Strategy();
+            System.out.println("[" + name + "] 💢 " + strategy.getName() + "!");
         }
     }
 }
