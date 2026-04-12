@@ -11,16 +11,22 @@ public class Hero {
     private int attackPower;
     private int defense;
     private CombatStrategy strategy;
-    private EventPublisher eventPublisher;
+    private EventPublisher publisher;
 
-    public Hero(String name, int hp, int attackPower, int defense, CombatStrategy strategy, EventPublisher eventPublisher) {
+    // Constructor for Day 1 (without publisher)
+    public Hero(String name, int hp, int attackPower, int defense, CombatStrategy strategy) {
+        this(name, hp, attackPower, defense, strategy, null);
+    }
+
+    // Constructor for Day 2-3 (with publisher)
+    public Hero(String name, int hp, int attackPower, int defense, CombatStrategy strategy, EventPublisher publisher) {
         this.name = name;
         this.hp = hp;
         this.maxHp = hp;
         this.attackPower = attackPower;
         this.defense = defense;
         this.strategy = strategy;
-        this.eventPublisher = eventPublisher;
+        this.publisher = publisher;
     }
 
     public String getName() { return name; }
@@ -38,10 +44,12 @@ public class Hero {
         int oldHp = hp;
         hp = Math.max(0, hp - damage);
 
-        if (hp <= 0) {
-            eventPublisher.fireEvent(GameEventType.HERO_DIED, name, 0);
-        } else if (hp < maxHp * 0.3 && oldHp >= maxHp * 0.3) {
-            eventPublisher.fireEvent(GameEventType.HERO_LOW_HP, name, hp);
+        if (publisher != null) {
+            if (hp <= 0) {
+                publisher.fireEvent(GameEventType.HERO_DIED, name, 0);
+            } else if (hp < maxHp * 0.3 && oldHp >= maxHp * 0.3) {
+                publisher.fireEvent(GameEventType.HERO_LOW_HP, name, hp);
+            }
         }
     }
 
